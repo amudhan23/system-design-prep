@@ -1,5 +1,8 @@
 # System Design Interview Prep
 
+> **📖 Read it as a website:** https://amudhan23.github.io/system-design-prep/ (sidebar, search, dark mode)
+> **⏱ Practice app:** https://amudhan23.github.io/system-design-prep/practice/ — 45-min interview timer with phase checklist, 148 flashcards (spaced repetition), mistakes log, progress tracker. Runs entirely in your browser.
+
 A self-contained, diagram-first study repo for cracking senior-level (L5 / E5 / SDE-III) system design interviews at FAANG-tier companies. Every concept has a picture. Every case study is a full 45-minute answer you could actually give.
 
 > **How diagrams work here:** every diagram is written in [Mermaid](https://mermaid.js.org) directly inside the markdown, so GitHub renders them natively — no image files needed to read this repo. Pre-rendered SVG/PNG copies live in [`diagrams/`](diagrams/) for Anki cards, Notion, printing, etc. Animated GIFs of the trickiest flows are in [`diagrams/gifs/`](diagrams/gifs/).
@@ -71,6 +74,8 @@ See [00-interview-framework](00-interview-framework/README.md) for the full rubr
 
 - Add your mistakes log and your own re-drawings of the diagrams — redrawing from memory is the best retention technique there is.
 - To re-render diagrams after editing: `python3 scripts/render_diagrams.py` (needs `npm i -g @mermaid-js/mermaid-cli`).
+- To rebuild the practice app's flashcards/problem list after editing content: `python3 scripts/build_practice.py`.
+- To run the website locally: `python3 -m http.server 8000` in the repo root, then open http://localhost:8000 (no build step — Docsify renders the markdown directly; all JS is vendored in `assets/vendor/`).
 
 ---
 *Built Nov 2026. Resource prices in `05-resources` were checked then and will drift.*

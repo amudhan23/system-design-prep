@@ -4,7 +4,9 @@
 
 **Difficulty:** ★★☆ · **Level:** L4–L5 · **Time:** 30–45 min
 
-> Animated: [`diagrams/gifs/token-bucket.gif`](../diagrams/gifs/token-bucket.gif)
+**Animated walkthrough:**
+
+![token-bucket animation](../diagrams/gifs/token-bucket.gif)
 
 ---
 

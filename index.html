@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>System Design Interview Prep</title>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+  <meta name="description" content="Diagram-first system design interview prep: framework, fundamentals, 15 case studies, cheatsheets, resources.">
+  <link rel="stylesheet" href="assets/vendor/vue.css" id="theme-light">
+  <style>
+    :root { --base-font-size: 15px; }
+    .app-name-link { font-weight: 700; }
+    .sidebar { padding-top: 10px; }
+    .sidebar ul li a { font-size: 13.5px; }
+    .markdown-section { max-width: 920px; }
+    .markdown-section table { display: table; width: 100%; font-size: 13.5px; }
+    .markdown-section td, .markdown-section th { padding: 6px 10px; }
+    .markdown-section img { max-width: 100%; border-radius: 8px; }
+    .mermaid { text-align: center; margin: 1.2em 0; }
+    .mermaid svg { max-width: 100%; height: auto; }
+    .markdown-section blockquote { border-left-color: #42b983; }
+    .topbar { position: fixed; right: 18px; top: 12px; z-index: 50; display: flex; gap: 8px; }
+    .topbar a, .topbar button { font: 600 13px/1 system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #333; cursor: pointer; text-decoration: none; }
+    .topbar a.primary { background: #42b983; border-color: #42b983; color: #fff; }
+    body.dark { background: #1b1d21; color: #d7dae0; }
+    body.dark .sidebar { background: #222428; color: #d7dae0; }
+    body.dark .sidebar a, body.dark .app-name-link { color: #d7dae0; }
+    body.dark .sidebar ul li.active > a { color: #42b983; }
+    body.dark .markdown-section { color: #d7dae0; }
+    body.dark .markdown-section h1, body.dark .markdown-section h2, body.dark .markdown-section h3, body.dark .markdown-section h4, body.dark .markdown-section strong { color: #fff !important; }
+    body.dark .markdown-section tr:nth-child(2n) { background: #26292e; }
+    body.dark .markdown-section th, body.dark .markdown-section td { border-color: #3a3e45; }
+    body.dark .markdown-section code { background: #2b2f36; color: #ff8a80; }
+    body.dark .markdown-section pre { background: #2b2f36; }
+    body.dark .markdown-section pre > code { color: #e6e6e6; }
+    body.dark .markdown-section blockquote { background: #26292e; color: #bbb; }
+    body.dark .search input { background: #222428; color: #ddd; }
+    body.dark .search .matching-post { border-color: #3a3e45; }
+    body.dark .topbar a, body.dark .topbar button { background: #2b2f36; border-color: #3a3e45; color: #ddd; }
+    body.dark .topbar a.primary { background: #42b983; color: #fff; }
+    body.dark .sidebar-toggle { background: #1b1d21; }
+    body.dark .sidebar-toggle span { background: #ccc; }
+    @media (max-width: 768px) { .topbar { top: auto; bottom: 12px; right: 12px; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button id="darkToggle" title="Toggle dark mode">◐ Dark</button>
+    <a href="https://github.com/amudhan23/system-design-prep" target="_blank" rel="noopener">GitHub</a>
+    <a class="primary" href="practice/">▶ Practice app</a>
+  </div>
+  <div id="app">Loading…</div>
+  <script>
+    window.$docsify = {
+      name: 'System Design Prep',
+      repo: 'amudhan23/system-design-prep',
+      loadSidebar: true,
+      subMaxLevel: 2,
+      auto2top: true,
+      relativePath: true,
+      homepage: 'README.md',
+      search: { paths: ["/", "/my-mistakes", "/00-interview-framework/", "/02-estimation/", "/04-tradeoffs-cheatsheet/", "/01-fundamentals/", "/01-fundamentals/01-load-balancing", "/01-fundamentals/02-caching", "/01-fundamentals/03-cdn", "/01-fundamentals/04-database-replication", "/01-fundamentals/05-database-sharding", "/01-fundamentals/06-consistency-and-cap", "/01-fundamentals/07-consistent-hashing", "/01-fundamentals/08-message-queues", "/01-fundamentals/09-storage-engines-and-indexes", "/01-fundamentals/10-realtime-communication", "/01-fundamentals/11-blob-storage", "/01-fundamentals/12-search-and-inverted-index", "/01-fundamentals/13-geospatial-indexing", "/01-fundamentals/14-api-design-and-idempotency", "/01-fundamentals/15-distributed-transactions", "/01-fundamentals/16-observability-and-resilience", "/03-case-studies/", "/03-case-studies/01-url-shortener", "/03-case-studies/02-rate-limiter", "/03-case-studies/03-news-feed", "/03-case-studies/04-chat-whatsapp", "/03-case-studies/05-youtube", "/03-case-studies/06-uber", "/03-case-studies/07-dropbox", "/03-case-studies/08-ticketmaster", "/03-case-studies/09-google-docs", "/03-case-studies/10-notification-system", "/03-case-studies/11-web-crawler", "/03-case-studies/12-distributed-kv-store", "/03-case-studies/13-ad-click-aggregator", "/03-case-studies/14-search-autocomplete", "/03-case-studies/15-leaderboard", "/05-resources/", "/diagrams/"], placeholder: 'Search (e.g. "hot key", "quorum")', depth: 3 },
+      copyCode: { buttonText: 'Copy' },
+      markdown: {
+        renderer: {
+          code: function (code, lang) {
+            if (lang === 'mermaid') {
+              return '<div class="mermaid">' + code.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+            }
+            return this.origin.code.apply(this, arguments);
+          }
+        }
+      },
+      plugins: [
+        function (hook) {
+          hook.doneEach(function () {
+            var dark = document.body.classList.contains('dark');
+            mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
+            document.querySelectorAll('.mermaid').forEach(function (el) {
+              if (!el.getAttribute('data-src')) el.setAttribute('data-src', el.textContent);
+              el.removeAttribute('data-processed'); el.innerHTML = el.getAttribute('data-src');
+            });
+            mermaid.run({ querySelector: '.mermaid' }).catch(function (e) { console.warn('mermaid', e); });
+          });
+        }
+      ]
+    };
+    (function () {
+      var saved = localStorage.getItem('sdp-dark');
+      if (saved === '1' || (saved === null && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.body.classList.add('dark');
+      document.getElementById('darkToggle').addEventListener('click', function () {
+        document.body.classList.toggle('dark');
+        localStorage.setItem('sdp-dark', document.body.classList.contains('dark') ? '1' : '0');
+        // re-render diagrams in the new theme
+        document.querySelectorAll('.mermaid').forEach(function (el) { el.removeAttribute('data-processed'); el.innerHTML = el.getAttribute('data-src') || el.innerHTML; });
+        mermaid.initialize({ startOnLoad: false, theme: document.body.classList.contains('dark') ? 'dark' : 'default', securityLevel: 'loose' });
+        mermaid.run({ querySelector: '.mermaid' });
+      });
+    })();
+  </script>
+  <script src="assets/vendor/mermaid.min.js"></script>
+  <script src="assets/vendor/docsify.min.js"></script>
+  <script src="assets/vendor/search.min.js"></script>
+  <script src="assets/vendor/docsify-copy-code.min.js"></script>
+  <script src="assets/vendor/prism-bash.min.js"></script>
+  <script src="assets/vendor/prism-sql.min.js"></script>
+  <script src="assets/vendor/prism-python.min.js"></script>
+</body>
+</html>

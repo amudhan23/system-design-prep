@@ -4,7 +4,9 @@
 
 **Difficulty:** ★★★ · **Level:** L5–L6 · **Time:** 45 min
 
-> Animated: [`diagrams/gifs/seat-booking.gif`](../diagrams/gifs/seat-booking.gif)
+**Animated walkthrough:**
+
+![seat-booking animation](../diagrams/gifs/seat-booking.gif)
 
 ---
 

@@ -4,7 +4,9 @@
 
 **Difficulty:** ★★☆ · **Level:** L5 · **Time:** 45 min
 
-> Animated: [`diagrams/gifs/fanout.gif`](../diagrams/gifs/fanout.gif)
+**Animated walkthrough:**
+
+![fanout animation](../diagrams/gifs/fanout.gif)
 
 ---
 

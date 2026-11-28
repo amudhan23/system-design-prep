@@ -2,7 +2,9 @@
 
 **One line:** map both keys and servers onto a ring so that adding or removing a server only moves ~1/N of the keys, instead of nearly all of them (as `hash % N` would).
 
-> Animated version: [`diagrams/gifs/consistent-hashing.gif`](../diagrams/gifs/consistent-hashing.gif)
+**Animated walkthrough:**
+
+![consistent-hashing animation](../diagrams/gifs/consistent-hashing.gif)
 
 ## The problem
 
