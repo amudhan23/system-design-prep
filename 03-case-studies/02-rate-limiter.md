@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★☆ · **Level:** L4–L5 · **Time:** 30–45 min
 
+**Patterns:** [contention](../06-patterns/03-contention.md) · [scaling reads](../06-patterns/04-scaling-reads.md)
+
 **Animated walkthrough:**
 
 ![token-bucket animation](../diagrams/gifs/token-bucket.gif)
@@ -93,9 +95,33 @@ State per client: `{tokens, last_refill_ts}`. On each request: `tokens = min(b, 
 - Metrics: 429 rate per endpoint, limiter latency p99, Redis errors, hot keys.
 - Mention: rate limiting is also a load-shedding tool (global limit) and an abuse tool (per-IP on auth endpoints).
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Atomic check-and-increment across many gateways**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Read counter → compare → write, in app code | two gateways race → over-admission; wrong under exactly the load you built it for |
+| 🟨 Good | Redis `INCR` + `EXPIRE` (fixed/sliding counter) — atomic | correct and one round trip; fixed window has the edge-burst flaw, sliding counter fixes it |
+| 🟩 Great | Lua script implementing token bucket (refill + take) atomically, using Redis `TIME`; local pre-buckets for latency | burst-friendly, clock-skew-proof, sub-ms; batches tokens per gateway when latency matters |
+
+**Failure behavior**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Redis down → 500s for every request | the limiter became the outage |
+| 🟨 Good | Timeout 5 ms then fail open; alert | protects availability for user-facing APIs |
+| 🟩 Great | Fail open for normal endpoints, fail closed (local fallback limiter) for auth/OTP; per-region quotas; global limit as load shedding | different endpoints have different risk; limiter doubles as overload protection |
+
 ## Common follow-ups
 
 - *Client-side vs server-side?* Both: client-side backoff is polite; server-side is the enforcement.
 - *Rate limit by what for anonymous traffic?* IP (with care for NAT/corporate IPs), device fingerprint, or require auth.
 - *Burst of 1000 at t=0 with 100/min limit?* Token bucket with b=100 allows 100 then 429s; sliding window same; fixed window could allow 200 across a boundary — that's the edge-burst flaw.
 - *How does Stripe/AWS do it?* Token buckets; AWS API Gateway uses token bucket with burst + steady rate.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Knows token bucket vs sliding window; Redis counter; 429 + headers | Atomicity via Lua/INCR; chooses algorithm per requirement with the burst tradeoff; fail-open/closed by endpoint; rules config; hot client handling | Multi-region quota splitting, local-bucket batching to cut latency, limiter as admission control integrated with SLOs, cost of exactness |

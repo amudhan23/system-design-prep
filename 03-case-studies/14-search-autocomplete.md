@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★☆ · **Level:** L4–L5 · **Time:** 35–45 min
 
+**Patterns:** [scaling reads](../06-patterns/04-scaling-reads.md)
+
 ---
 
 ## 1. Requirements
@@ -91,8 +93,24 @@ Two planes:
 - Degradation: store down → serve from edge cache / an older snapshot; empty results are acceptable (search still works).
 - Blue/green data versions make rollback trivial if a bad build ships.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Serving top-K per prefix**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Full-text query on every keystroke | 100 ms × 1M QPS; not viable |
+| 🟨 Good | Trie with top-K cached per node, or precomputed prefix → top-K in a KV | O(prefix) lookup; read-only online path |
+| 🟩 Great | + offline rebuild pipeline with decay, blue/green data versions, edge caching of hot prefixes, locale tables, streaming trending overlay | fresh, cheap, rollback-safe |
+
 ## Common follow-ups
 
 - *Why not Elasticsearch completion suggester?* It works at modest scale; at 1M QPS a precomputed KV is cheaper and more predictable.
 - *How do you handle a brand-new trending term?* Short-window streaming pipeline merges into the top-K every minute for the head of the distribution.
 - *What's the write path?* There's no online write — users never write; logs feed the batch. That's the key simplification.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Trie; return top suggestions | Precompute/online split, KV vs trie decision with sizing, build pipeline, caching layers, versioned swaps, client debounce | Trending overlay pipeline, typo tolerance costs, personalization placement, sharding by traffic ranges |

@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★☆ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [large blobs](../06-patterns/06-large-blobs.md) · [long-running tasks](../06-patterns/02-long-running-tasks.md) · [scaling reads](../06-patterns/04-scaling-reads.md)
+
 ---
 
 ## 1. Requirements
@@ -97,9 +99,33 @@ Don't `UPDATE videos SET views = views + 1` 30k times/s. Client sends view event
 - Degradation: transcoding backed up → still publish 360p first; CDN region down → DNS fail over to another region; metadata DB down → cached metadata keeps playback working.
 - SPOF: orchestrator must be HA (it's a workflow engine with persisted state).
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Upload & transcode**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Upload through the API server; transcode the whole file in one worker | servers choke on GBs; a 2-hour video takes hours serially; a crash restarts from zero |
+| 🟨 Good | Presigned multipart upload; S3 event → queue → worker transcodes per resolution | servers stay stateless; parallel across videos |
+| 🟩 Great | Split into GOP-aligned chunks → parallel encode jobs per (chunk, rendition) → stitch/package; orchestrator with retries, idempotent outputs, priority, progressive 360p-first | minutes instead of hours; spot instances safe; partial availability |
+
+**Serving**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Stream from origin storage | 30 Tbps cannot come from origin; latency across continents |
+| 🟨 Good | HLS/DASH segments on a CDN with adaptive bitrate | immutable segments cache perfectly; 99% hit rates |
+| 🟩 Great | + origin shield, pre-warming for premieres, codec choice (AV1/HEVC) vs encode cost, ISP-embedded caches, signed URLs/DRM | cost-aware and ops-aware delivery |
+
 ## Common follow-ups
 
 - *Live streaming?* Ingest via RTMP/SRT → real-time transcoder → short segments (1–2 s) with a rolling manifest; latency 3–10 s (LL-HLS lower); same CDN; chat via WebSocket fan-out.
 - *Deduplicate identical uploads?* Hash the original; if seen, reuse renditions.
 - *Why not store videos in the DB?* Size, streaming, egress — the DB holds pointers.
 - *Recommendations?* Separate system: offline candidate generation + online ranking; out of scope unless asked.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Upload to blob, transcode async, CDN; metadata DB | Chunked parallel transcoding DAG with idempotent jobs; ABR; CDN tiers; view-count pipeline; numbers for storage/egress/compute | Codec/egress cost tradeoffs, Open-Connect-style edge placement, live streaming variant, dedup, content moderation pipeline placement |

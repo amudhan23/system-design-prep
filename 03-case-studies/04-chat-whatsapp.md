@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [real-time updates](../06-patterns/01-realtime-updates.md) · [scaling writes](../06-patterns/05-scaling-writes.md)
+
 ---
 
 ## 1. Requirements
@@ -107,9 +109,33 @@ Pre-signed upload to blob storage → message carries the blob key → recipient
 - Multi-region: users connect to nearest region; cross-region delivery via inter-region pub/sub bridge; messages DB replicated (Cassandra multi-DC).
 - Retention/GDPR: TTL on messages per policy; delete-for-everyone = tombstone event.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Delivering to the recipient's connection**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Broadcast every message to every gateway | O(gateways) per message; 1.5M msgs/s × 400 gateways |
+| 🟨 Good | Registry `user → gateway` in Redis; publish to that gateway's channel | one lookup + one publish; gateways disposable; TTL heartbeats clean up |
+| 🟩 Great | + multi-device sets, group delivery batched per gateway, offline → store + push notification, reconnect resync by last msg_id | complete delivery semantics incl. failure and offline paths |
+
+**Durability & ordering**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Ack the sender once the WebSocket frame is received | gateway crash loses messages |
+| 🟨 Good | Persist to Cassandra before ack; time-ordered msg_id; client dedup by id | no loss, at-least-once, per-chat order via clustering key |
+| 🟩 Great | + per-chat sequence numbers for strict order, idempotent sends by client_msg_id, batched receipts, time-bucketed partitions to bound size | handles retries, gaps, hot groups, and unbounded partitions |
+
 ## Common follow-ups
 
 - *Large groups (100k, Telegram/Discord channels)?* Switch from push-per-member to pull: members fetch from the channel partition; only online, *viewing* members get real-time pushes (fan-out to viewers, like a feed).
 - *Typing indicators?* Ephemeral: pub/sub only, never persisted, debounced, drop on overload.
 - *Message search?* Separate index (Elasticsearch) fed async — or client-side if E2EE.
 - *Discord's "trillions of messages"?* Same shape: Cassandra → ScyllaDB, partition by (channel_id, time bucket), hot-partition mitigation for huge channels.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| WebSocket servers + DB + push; basic send/receive | Registry + pub/sub routing, persist-before-ack, Cassandra modeling with buckets, reconnect/resync, presence done cheaply, group batching, numbers for gateways | Large channels as pull, multi-region bridging, E2EE implications on server storage/search, presence fan-out limits, Discord/WhatsApp architecture references |

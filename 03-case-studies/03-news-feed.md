@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★☆ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [scaling reads](../06-patterns/04-scaling-reads.md) · [real-time updates](../06-patterns/01-realtime-updates.md) (optional)
+
 **Animated walkthrough:**
 
 ![fanout animation](../diagrams/gifs/fanout.gif)
@@ -128,6 +130,24 @@ Numbers: with hybrid, peak fan-out writes ≈ 5k posts/s × 200 avg = 1M/s acros
 - Degradation: ranking off → chronological; fan-out lagging → stale feeds with banner; post cache down → DB with shedding.
 - SPOFs: none — Kafka/Redis/DB all clustered; API stateless.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Building the feed**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Fan-out on read: query all followees' posts and merge on every load | N queries per feed load at 100k QPS; latency and DB load explode |
+| 🟨 Good | Fan-out on write into per-user Redis lists via Kafka workers | O(1) reads; but celebrity posts cost millions of writes and inactive users waste work |
+| 🟩 Great | Hybrid: push for normal users, pull-merge celebrities at read time; skip inactive users; ZSET for idempotent fan-out | bounded write cost, fresh reads, tolerant to duplicates/replays; degrades by raising the celebrity threshold |
+
+**Fan-out pipeline reliability**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | API writes post then calls fan-out synchronously | slow posts; crash = lost fan-out |
+| 🟨 Good | Outbox/CDC → Kafka keyed by author → worker group; at-least-once | durable, decoupled, scalable; needs idempotent feed writes |
+| 🟩 Great | + lag-based backpressure, DLQ, lazy rebuild of a feed on cache loss, read-your-own-writes by inserting into the author's own list | operationally mature; feeds are a cache, never a source of truth |
+
 ## Common follow-ups
 
 - *A user follows 5,000 people?* Pull cost grows; still fine with hybrid since their list is pushed to them.
@@ -135,3 +155,9 @@ Numbers: with hybrid, peak fan-out writes ≈ 5k posts/s × 200 avg = 1M/s acros
 - *Instagram Stories / 24 h expiry?* Same hybrid, ZSET with TTL by score, expire on read.
 - *Comments/likes counts on the feed?* Separate counter service (Redis INCR + periodic flush), eventually consistent, attached at hydration.
 - *How do you handle a viral post?* Post cache hot key → replicate across cache nodes + local cache on API servers.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Posts DB + feed cache + fan-out workers; explains push vs pull | Hybrid with thresholds and numbers; Kafka keyed by author; idempotent ZSET; inactive-user skip; read-your-writes; ranking fallback to chronological | Ranking service design (candidates → features → model, timeouts), multi-region cache locality, cost per DAU, abuse/virality hot-key handling, how Twitter/Meta actually evolved this |

@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5–L6 · **Time:** 45 min
 
+**Patterns:** [real-time updates](../06-patterns/01-realtime-updates.md) · [contention](../06-patterns/03-contention.md) (merging)
+
 ---
 
 ## 1. Requirements
@@ -106,9 +108,25 @@ Ephemeral: cursor positions broadcast via the same WS session, not logged; throt
 - Permissions checked at join and per op (role cached in session).
 - Multi-region: a doc's sequencer lives in one region (home region by owner); remote editors pay ~100 ms RTT — acceptable; or CRDT with multi-master if truly global P2P is required.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Concurrent edits**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Lock the document while someone edits / last-write-wins on save | no real-time collaboration or lost edits |
+| 🟨 Good | OT with a central sequencer per document (or a CRDT library) | converges with intention preservation; proven |
+| 🟩 Great | + durable op log before ack, snapshots, fast failover of the per-doc leader, offline buffering, read-only viewer fan-out separated from the write path | correct and resilient at scale |
+
 ## Common follow-ups
 
 - *Why not last-write-wins on the whole doc?* Loses edits; unacceptable.
 - *Why one server per doc — isn't that a SPOF?* It's a *leader*, with fast failover and durable log; same as a DB primary.
 - *Figma?* CRDT-like per-property LWW on a tree of objects, with a central server for ordering; works because design objects' properties are independent.
 - *Spreadsheet?* Same architecture; ops are cell-level; dependencies (formulas) recomputed server-side or client-side.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| WebSockets + server applies edits in order; versions | OT vs CRDT with a decision; per-doc session + registry; op log + snapshots; failover; presence; offline handling | Rich-text/structured OT limits, CRDT metadata costs, multi-region sequencer placement, comments anchoring, Figma/Docs architecture comparisons |

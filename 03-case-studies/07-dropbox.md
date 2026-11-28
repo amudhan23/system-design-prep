@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [large blobs](../06-patterns/06-large-blobs.md) · [contention](../06-patterns/03-contention.md) (versions)
+
 ---
 
 ## 1. Requirements
@@ -102,8 +104,32 @@ flowchart LR
 - Durability: blob store cross-region replication; chunk ref-counting with a GC that only deletes chunks unreferenced for N days (safety margin); checksum scrubbing.
 - Degradation: notification service down → clients fall back to periodic polling; blob region down → read from replica region.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Sync efficiency**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Upload the whole file on every change | 1 MB edit → 1 GB upload for a big file |
+| 🟨 Good | Fixed 4 MB chunks, hash each, upload only missing chunks; dedup by hash | delta sync for appends/edits; cross-user dedup |
+| 🟩 Great | Content-defined chunking (rolling hash), compression, client-side change detection via watcher + local index, chunk GC with ref counts | stable chunks under inserts; minimal bytes; safe cleanup |
+
+**Consistency & conflicts**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Last writer wins on the whole file | silently loses edits |
+| 🟨 Good | Commit with base_version → 409 → conflicted copy | no data loss; deterministic |
+| 🟩 Great | + per-user change log with cursors, poke-then-pull notifications, namespace sharding for shared folders, soft-delete tombstones | scalable, resumable sync; sharing works |
+
 ## Common follow-ups
 
 - *Design S3 itself?* Metadata service (key → chunk locations, strongly consistent) + data nodes with replication/erasure coding + background repair; see [blob storage](../01-fundamentals/11-blob-storage.md).
 - *Huge folders (1M files)?* Paginated listings, per-folder change logs, lazy-load in the client.
 - *Why not rsync-style?* rsync needs both sides online and is per-pair; content-addressed chunks give dedup, history, and async sync.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Presigned upload, metadata DB, basic sync via polling | Chunking + dedup, change-log cursor sync, conflict copies, versions, sharing ACLs, strong-consistency metadata | Content-defined chunking tradeoffs, privacy of cross-user dedup, namespace sharding (Dropbox), chunk GC safety, S3-like store internals if pushed |

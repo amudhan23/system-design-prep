@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [long-running tasks](../06-patterns/02-long-running-tasks.md) · [scaling writes](../06-patterns/05-scaling-writes.md)
+
 ---
 
 ## 1. Requirements
@@ -89,9 +91,33 @@ flowchart LR
 - Degradation: blob store slow → buffer locally briefly then back off fetchers (don't drop pages); a host blocks us → mark and back off exponentially.
 - Scaling knob: frontier shards (by host) and fetcher count; politeness means more hosts in parallel, not more per host.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**The frontier**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | One FIFO queue of URLs | no priority; hammers one host; traps consume everything |
+| 🟨 Good | Priority queues + per-host queues with a delay heap (Mercator) | polite and prioritized |
+| 🟩 Great | + host-sharded frontier, adaptive re-crawl by change rate, lease-based fetch with checkpointing, trap heuristics | scales, restarts safely, stays fresh |
+
+**Dedup**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Check a DB for every URL | 10B lookups; slow |
+| 🟨 Good | Bloom filter in memory + KV confirm | fast, memory-bounded, tunable FP |
+| 🟩 Great | + URL normalization, SimHash near-dup content detection, per-shard filters | fewer wasted fetches and index pollution |
+
 ## Common follow-ups
 
 - *Priority function?* Inbound link count/PageRank, site authority, historical change rate, user query demand, depth from seed.
 - *Freshness vs coverage?* Separate budgets: X% of fetches for re-crawl of known-important pages, Y% for discovery.
 - *Distributed BFS vs DFS?* BFS-ish by priority; depth-limited to avoid traps.
 - *How does the indexer use this?* [Search & inverted index](../01-fundamentals/12-search-and-inverted-index.md).
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Queue + fetchers + storage + dedup set | Front/back queues with politeness heap, Bloom + KV dedup, SimHash, robots/DNS caching, traps, lease-based fault tolerance, numbers | Priority function design, freshness vs coverage budgets, JS rendering pool economics, webtable storage model, distributed BFS/depth policies |

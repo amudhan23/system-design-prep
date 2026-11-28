@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5–L6 · **Time:** 45 min
 
+**Patterns:** [contention](../06-patterns/03-contention.md) · [multi-step](../06-patterns/07-multi-step-processes.md) · [scaling reads](../06-patterns/04-scaling-reads.md)
+
 **Animated walkthrough:**
 
 ![seat-booking animation](../diagrams/gifs/seat-booking.gif)
@@ -121,9 +123,33 @@ reservation HELD → payment authorized (idempotent via provider) → confirm (B
 - Degradation: payment slow → extend holds slightly; cache down → serve seat map from DB *with* admission control; search down → browsing by URL still works.
 - Admission control is the lever: turn the admit rate down when DB p99 rises.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Reserving a seat**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Read seat status, if AVAILABLE then write HELD | two readers both see AVAILABLE → double booking |
+| 🟨 Good | Conditional `UPDATE … WHERE status='AVAILABLE'` (or `SELECT FOR UPDATE` in a txn); affected rows decide | exactly one winner; single-shard since sharded by event |
+| 🟩 Great | + Redis lease pre-filter during spikes, lazy hold expiry, idempotent confirm with payment saga and reconciliation | survives 1M attempts for 50k seats without corrupting state |
+
+**Surviving the on-sale spike**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Let everyone hit the booking API | DB melts; everyone fails |
+| 🟨 Good | Cache the seat map (CDC-fed), rate-limit per user, autoscale API | reads offloaded; writes still bursty |
+| 🟩 Great | Virtual waiting room with signed admit tokens at a controlled rate, randomized admission, bot defense, admit rate tied to DB p99 | turns a spike into a flat flow; fairness; operational lever |
+
 ## Common follow-ups
 
 - *General admission (no seats, just a count)?* Single row counter → `UPDATE ... WHERE remaining > 0`, or Redis `DECR` with DB reconciliation; shard the counter into buckets if it's a hot row.
 - *Hotel rooms (Alex Xu)?* Inventory per (hotel, room_type, date) — reserve = conditional decrement across a date range in one transaction; same pattern.
 - *Why not just a queue of purchase requests processed serially?* It works (Kafka partition per event → single consumer = total order) and some do it; downside: user waits for async result; the conditional update gives immediate feedback and the same correctness.
 - *Multi-region?* Booking for an event is pinned to one region (its shard's leader); browsing is global.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Seats table + transaction; payment; basic caching | Conditional update vs lock reasoning; hold expiry; waiting room; seat-map cache via CDC; saga for payment; hot-shard note | Queue-serialized alternative tradeoffs, fairness/bot economics, GA counters with sharding, multi-event isolation, Shopify/Ticketmaster references |

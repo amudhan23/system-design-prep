@@ -6,6 +6,21 @@
   - [The 45-minute framework](/00-interview-framework/README.md)
   - [Estimation cheat sheet](/02-estimation/README.md)
   - [Tradeoffs cheat sheet](/04-tradeoffs-cheatsheet/README.md)
+  - [Company guides](/08-company-guides/README.md)
+
+- **Patterns (Bad → Good → Great)**
+  - [Overview](/06-patterns/README.md)
+  - [1 Real-time updates](/06-patterns/01-realtime-updates.md)
+  - [2 Long-running tasks](/06-patterns/02-long-running-tasks.md)
+  - [3 Dealing with contention](/06-patterns/03-contention.md)
+  - [4 Scaling reads](/06-patterns/04-scaling-reads.md)
+  - [5 Scaling writes](/06-patterns/05-scaling-writes.md)
+  - [6 Large blobs](/06-patterns/06-large-blobs.md)
+  - [7 Multi-step processes](/06-patterns/07-multi-step-processes.md)
+  - [8 Proximity](/06-patterns/08-proximity.md)
+
+- **Key technologies**
+  - [When to use what](/07-key-technologies/README.md)
 
 - **Fundamentals**
   - [Overview](/01-fundamentals/README.md)
@@ -43,6 +58,12 @@
   - [13 Ad click aggregator ★★★](/03-case-studies/13-ad-click-aggregator.md)
   - [14 Search autocomplete ★★](/03-case-studies/14-search-autocomplete.md)
   - [15 Leaderboard ★★](/03-case-studies/15-leaderboard.md)
+  - [16 Top-K / heavy hitters ★★★](/03-case-studies/16-top-k-heavy-hitters.md)
+  - [17 Job scheduler ★★★](/03-case-studies/17-job-scheduler.md)
+  - [18 Payment system ★★★](/03-case-studies/18-payment-system.md)
+  - [19 Live comments ★★★](/03-case-studies/19-live-comments.md)
+  - [20 Post search ★★★](/03-case-studies/20-post-search.md)
+  - [21 Quick sketches ×14](/03-case-studies/21-quick-sketches.md)
 
 - **Resources**
   - [Platforms, books, YouTube](/05-resources/README.md)

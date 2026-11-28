@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5–L6 · **Time:** 45–60 min
 
+**Patterns:** [scaling writes](../06-patterns/05-scaling-writes.md) · [consistency & CAP](../01-fundamentals/06-consistency-and-cap.md)
+
 ---
 
 ## 1. Requirements
@@ -108,9 +110,25 @@ LSM-tree: writes are sequential (commit log + memtable); reads check memtable th
 - Hot partition: one key with huge traffic → split by salting at the app layer; the store can't fix it.
 - The honest limits: no cross-key transactions, eventual consistency by default, LWW can lose writes with clock skew (use NTP + hybrid logical clocks).
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Replication & consistency**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Primary/replica with async replication, reads anywhere | stale reads, failover loses writes, leader bottleneck |
+| 🟨 Good | Leaderless N/W/R quorums with LWW | tunable, always-writable, no failover |
+| 🟩 Great | + version vectors or hybrid clocks, read repair, Merkle anti-entropy, hinted handoff, tombstone GC, rack-aware placement | converges and survives real failures |
+
 ## Common follow-ups
 
 - *CP instead?* Raft group per partition (leader per range); writes go to the leader; majority commit; strongly consistent reads from leader; higher latency, needs leader election → CockroachDB/TiKV/Spanner model.
 - *How do you add a secondary index?* Local per-node index (scatter-gather reads) vs global index as a separate table maintained async — tradeoffs.
 - *Why a client library vs a proxy?* Fewer hops; but proxies simplify polyglot clients.
 - *Paper to cite:* Dynamo (DeCandia et al., 2007); Bigtable for the LSM/tablet model.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Consistent hashing + replication + simple get/put | Quorums with W+R>N, versioning choice, read repair/anti-entropy/hinted handoff, gossip + failure detection, LSM engine | CP alternative (Raft per range), secondary index strategies, hot partitions, operational concerns (repair, compaction, upgrades), Dynamo/Bigtable citations |

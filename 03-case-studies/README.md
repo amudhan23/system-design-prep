@@ -1,4 +1,4 @@
-# Case Studies — 15 full interview answers
+# Case Studies — 20 full interview answers + 14 quick sketches
 
 Each one is written as a complete 45-minute answer following the [framework](../00-interview-framework/README.md): requirements → estimates → API → data model → high-level design → 2–3 deep dives → wrap-up → follow-ups.
 
@@ -21,6 +21,12 @@ Each one is written as a complete 45-minute answer following the [framework](../
 | 13 | [Ad click aggregator](13-ad-click-aggregator.md) | ★★★ | Stream processing with money-grade correctness | Event time + watermarks; hot-key two-stage agg; lambda vs kappa. **Appendix: LLM serving platform** |
 | 14 | [Search autocomplete](14-search-autocomplete.md) | ★★☆ | Keeping it simple; offline/online split | Trie with cached top-K vs precomputed prefix table |
 | 15 | [Leaderboard](15-leaderboard.md) | ★★☆ | Right data structure, then scaling it | Redis ZSET; sharding by score vs hash; approximate rank |
+| 16 | [Top-K / heavy hitters](16-top-k-heavy-hitters.md) | ★★★ | Exact vs approximate; windowed counting at firehose scale | Count-min sketch + heap, partition-merge; fast/slow paths |
+| 17 | [Job scheduler](17-job-scheduler.md) | ★★★ | Effectively-once execution; leases; the 09:00 herd | `SKIP LOCKED` polling; unique run rows; lease + reaper + fencing |
+| 18 | [Payment system](18-payment-system.md) | ★★★ | Money-grade correctness with a flaky partner | Three idempotency boundaries; unknown-outcome; double-entry ledger; reconciliation |
+| 19 | [Live comments](19-live-comments.md) | ★★★ | Fan-out to a million viewers of one stream | Route by stream, batch + sample, cached-pull hybrid |
+| 20 | [Post search](20-post-search.md) | ★★★ | Building search from primitives under a firehose | Inverted index with two sort orders; time/doc sharding; batched engagement |
+| 21 | [Quick sketches ×14](21-quick-sketches.md) | ★★☆ | Yelp, Instagram, Tinder, Strava, Robinhood, auction, price tracker, news aggregator, local delivery, distributed cache, online judge, metrics, ChatGPT app, hotel booking, Maps | one screen each: shape → design → the deep dive → the trap |
 
 ## Patterns that recur (recognize them, reuse them)
 
@@ -37,6 +43,6 @@ Each one is written as a complete 45-minute answer following the [framework](../
 | Admission control / waiting room / load shedding | Ticketmaster, rate limiter, LLM serving |
 | Content-addressed, immutable chunks/segments + CDN | Dropbox, YouTube |
 
-## Problems not written up (but you should be able to sketch from the patterns)
+## Every problem page now ends with a **Level expectations** table (mid / senior / staff) — use it to calibrate how deep *you* need to go — and the harder ones include **Bad → Good → Great** ladders for the key deep dives, the same way strong interviewers grade.
 
-Instagram Stories (feed + TTL), Twitter search (inverted index + CDC), Yelp (geo static), Google Maps routing (graph + contraction hierarchies — mostly algorithmic), Stock exchange (matching engine: single-threaded sequencer per symbol, like the Docs sequencer; see Alex Xu Vol 2), Payment system (idempotency + ledger + saga + reconciliation), Distributed job scheduler (leases, fencing tokens, timing wheel), Metrics/monitoring (ad-click pipeline + TSDB), Email (Alex Xu Vol 2), Hotel reservation (Ticketmaster with date-range inventory), Distributed cache (KV store + consistent hashing without durability), Online judge / code execution (sandboxing + queue), Zoom (SFU media routing — special), Pastebin (URL shortener + blob).
+See also: [06-patterns](../06-patterns/README.md) for the eight recurring shapes, and [07-key-technologies](../07-key-technologies/README.md) for the "why this tool" one-liners.

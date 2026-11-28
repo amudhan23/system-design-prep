@@ -53,9 +53,22 @@ Standard NFR checklist (pick 2–4 that *matter* for this problem):
 
 ---
 
+### Which kind of design interview is this?
+
+Ask the recruiter (or the interviewer in minute 1). It changes what you lead with:
+
+| Type | Lead with | Typical prompt | Grader cares most about |
+|---|---|---|---|
+| **System design** (infra/scale) | NFRs, numbers, the hard scaling part | "Design WhatsApp at 1B users" | fan-out, storage, consistency, failure modes |
+| **Product architecture / product design** (Meta) | API + data model + user flows, *then* scale | "Design the backend for Instagram Stories" | clean entities/API, correct auth, how features map to data, then tradeoffs |
+| **Infra component** (Google) | the component's contract, then internals | "Design a distributed cache / job scheduler / KV store" | internals, consistency, failure detection, "build it, don't buy it" |
+| **ML / AI system design** | data → features → model serving → feedback loop | "Design a recommendation / LLM serving system" | serving architecture, latency/cost, evaluation, safety |
+
+Same framework for all four; the time budget shifts toward the column the type cares about.
+
 ## Phase 2 — Core entities, API, estimates (5 min)
 
-**Entities:** 3–6 nouns. `User`, `Post`, `Follow`. Don't write full schemas yet.
+**Entities:** 3–6 nouns. `User`, `Post`, `Follow`. Don't write full schemas yet — list the names, note the one or two relationships that matter (`Follow` is `User → User`), and expect to add fields as the design evolves. Writing the entities before the API keeps the API honest (every endpoint touches a listed entity).
 
 **API:** the 2–4 calls that matter, REST-ish:
 ```
@@ -68,6 +81,8 @@ Mention pagination (cursor, not offset), auth is in a header (don't pass user_id
 - QPS (peak = 2–3× average) → do I need more than one DB? Cache?
 - Storage over 5 years → does it fit on one machine? Need blob storage?
 - Bandwidth → CDN?
+
+**Data flow (optional, 2 min):** for pipeline-shaped systems (crawler, ad-click aggregation, transcoding, ETL, a payment), write the ordered steps that turn input into output *before* drawing boxes — "ingest → dedupe → window-count → store → serve". The boxes then fall out of the steps. Skip it for request/response products (feed, chat); say you're skipping it.
 
 See [02-estimation](../02-estimation/README.md). Round aggressively. Say the conclusion: *"~10k write QPS, ~1M read QPS → single-leader Postgres can't serve reads, so we'll need a cache layer and read replicas."*
 
@@ -168,6 +183,18 @@ Companies don't publish rubrics, but the consistent dimensions coaches report:
 | Silence while thinking | Looks stuck | "Give me 20 seconds to think about the write path." |
 
 ---
+
+## The one failure per level
+
+| Level | The most common way candidates at this level fail | Fix |
+|---|---|---|
+| Mid-level (L4) | **No working end-to-end design by minute 20** — usually a time-management failure disguised as thoroughness | the 20-minute checkpoint; naive first, harden later |
+| Senior (L5) | Waits to be *asked* about weaknesses instead of proactively naming and fixing them | "The weak point here is X; let me deep-dive it" before the interviewer does |
+| Staff (L6) | Over-designs; can't say what they'd cut; no product/cost judgment | lead with what you'd *not* build and why; quantify |
+
+## Patterns and ladders
+
+Most problems are 2–4 of the eight shapes in [06-patterns](../06-patterns/README.md). Name the shape early ("this is contention plus large blobs"), then for each deep dive present a **Bad → Good → Great** ladder and pick the rung the requirements justify. Saying the rung you're *not* taking, and why, is judgment signal.
 
 ## Handling pushback
 

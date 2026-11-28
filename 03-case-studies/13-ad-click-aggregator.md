@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [scaling writes](../06-patterns/05-scaling-writes.md) · [long-running tasks](../06-patterns/02-long-running-tasks.md)
+
 ---
 
 ## 1. Requirements
@@ -69,6 +71,16 @@ Lambda flavor: a streaming path for freshness and a batch path (from the immutab
 - Degradation: Flink down → Kafka buffers (retention), dashboards go stale with a "delayed" banner, billing unaffected (batch); aggregate store slow → serve cached results.
 - Scaling: Kafka partitions = max stream parallelism; choose 64–256 upfront.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Counting correctly**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | `UPDATE counts SET n=n+1` per click | hot rows; no event time; no replay |
+| 🟨 Good | Kafka → stream job with 1-min windows → aggregate store | scalable, near real-time |
+| 🟩 Great | + event time + watermarks, dedup by click_id, idempotent upserts, two-stage hot-key aggregation, raw log + batch recompute for billing, reconciliation | money-grade correctness with freshness |
+
 ## Common follow-ups
 
 - *Why not count directly in Redis (`INCR`)?* Works for a dashboard, but no event-time semantics, no replay, no exactly-once; fine as a *fast path* in front of the real pipeline.
@@ -94,3 +106,9 @@ flowchart LR
 ```
 
 Key points to say: tokens are the unit of cost/rate limiting (not requests); **time-to-first-token** and tokens/s are the SLOs; continuous batching keeps GPUs busy; KV-cache memory bounds concurrency per GPU; autoscale on queue depth (GPU pods take minutes to start → keep a warm pool); fall back to a smaller model under pressure; cache repeated prompts (exact + embedding-similarity with a threshold); guardrails as cheap separate stages; multi-tenant isolation via per-tenant quotas and priority lanes; log prompts/outputs with PII controls for evaluation.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Kafka + consumer + counters; dashboard | Event-time windows, watermarks, dedup, exactly-once-ish sinks, hot keys, lambda/kappa decision, store choice for top-K | Error budgets between stream and batch, late-data policy design, schema evolution, cost of retention, LLM-serving variant fluency |

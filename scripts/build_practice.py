@@ -12,6 +12,7 @@ def read(p): return (ROOT / p).read_text(encoding="utf-8")
 def strip_md(s):
     s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+    s = re.sub(r"(?<!\w)\*([^*\n]+)\*(?!\w)", r"\1", s)
     return s.replace("`", "").strip()
 
 # ---- problems from the case-studies index table
@@ -22,11 +23,15 @@ for line in read("03-case-studies/README.md").splitlines():
         num, name, link, diff, tests, dive = m.groups()
         problems.append({"id": num, "name": name, "link": "../03-case-studies/" + link, "stars": diff.count("★"),
                          "tests": strip_md(tests), "dive": strip_md(dive)})
-extra = ["Instagram Stories", "Twitter search", "Yelp / nearby places", "Stock exchange matching engine", "Payment system",
-         "Distributed job scheduler", "Metrics & monitoring system", "Hotel reservation", "Distributed cache", "Online code judge",
-         "Pastebin", "Design S3", "LLM inference serving platform", "Live streaming (Twitch)", "Zoom", "Google Maps ETA"]
+problems = [p for p in problems if not p["name"].startswith("Quick sketches")]
+sk = read("03-case-studies/21-quick-sketches.md")
+for i, (title, body) in enumerate(re.findall(r"^## (.+?)\n\n(.*?)(?=^## |\Z)", sk, re.S | re.M), 1):
+    shape = re.search(r"\*\*Shape:\*\*\s*(.+)", body); dive = re.search(r"\*\*Deep dive:\*\*\s*(.+)", body)
+    problems.append({"id": f"s{i:02d}", "name": title.strip() + " (20-min sketch)", "link": "../03-case-studies/21-quick-sketches.md", "stars": 2,
+                     "tests": "Sketch: " + strip_md(shape.group(1)) if shape else "Sketch", "dive": strip_md(dive.group(1)) if dive else ""})
+extra = ["Stock exchange matching engine", "Design S3", "Live streaming (Twitch)", "Zoom", "Pastebin", "Calendar", "Distributed file system", "Webhook delivery system"]
 for i, n in enumerate(extra, 1):
-    problems.append({"id": f"x{i:02d}", "name": n, "link": "../03-case-studies/README.md", "stars": 0, "tests": "No worked answer — sketch it from the patterns table.", "dive": ""})
+    problems.append({"id": f"x{i:02d}", "name": n, "link": "../03-case-studies/README.md", "stars": 0, "tests": "No worked answer — recombine the patterns.", "dive": ""})
 
 # ---- flashcards
 cards = []
@@ -58,6 +63,25 @@ for line in read("02-estimation/README.md").splitlines():
     m = re.match(r"- \*\*(.+?)\*\*", line)
     if m and re.search(r"\d", m.group(1)):
         cards.append({"deck": "numbers", "topic": "Numbers", "front": "Fill in: " + re.sub(r"[\d.,^×]+", "___", m.group(1), count=1), "back": strip_md(m.group(1)), "link": "../02-estimation/README.md"})
+
+for p in sorted((ROOT / "06-patterns").glob("0*.md")):
+    txt = p.read_text(encoding="utf-8"); title = re.search(r"^# (.+)$", txt, re.M).group(1).strip()
+    rec = re.search(r"\*\*Recognize it:\*\*\s*(.+)", txt)
+    if rec: cards.append({"deck": "pattern", "topic": title, "front": "When are you in this pattern? " + title, "back": strip_md(rec.group(1)), "link": "../06-patterns/" + p.name})
+    for table in re.findall(r"((?:^\|.*\n)+)", txt, re.M):
+        rows = [[strip_md(c) for c in r.strip().strip("|").split("|")] for r in table.strip().splitlines()]
+        if len(rows) < 3 or not any("pick when" in c.lower() for c in rows[0]): continue
+        hdr = [c.lower() for c in rows[0]]; wi = next(i for i, c in enumerate(hdr) if "pick when" in c)
+        for r in rows[2:]:
+            if len(r) <= wi or not r[0] or len(r[wi]) < 8: continue
+            cards.append({"deck": "pattern", "topic": title.split(" — ")[-1], "front": f"{title.split(' — ')[-1]}: when do you pick '{r[0]}'?", "back": r[wi], "link": "../06-patterns/" + p.name})
+kt = read("07-key-technologies/README.md")
+for name, body in re.findall(r"^## (.+?)\n(.*?)(?=^## |\Z)", kt, re.S | re.M):
+    if name.startswith("Quick decision"): continue
+    reach = re.search(r"\*\*Reach for it when:\*\*\s*(.+)", body); say = re.search(r"\*\*Say:\*\*\s*(.+)", body); lim = re.search(r"\*\*Limits / probes:\*\*\s*\n?((?:- .+\n?)+|.+)", body)
+    if reach: cards.append({"deck": "tech", "topic": name, "front": f"When do you reach for {name}?", "back": strip_md(reach.group(1)), "link": "../07-key-technologies/README.md"})
+    if say: cards.append({"deck": "tech", "topic": name, "front": f"{name}: say it in one interview sentence", "back": strip_md(say.group(1)).strip('"'), "link": "../07-key-technologies/README.md"})
+    if lim: cards.append({"deck": "tech", "topic": name, "front": f"{name}: what will the interviewer probe? (limits)", "back": strip_md(lim.group(1)).replace("- ", "• "), "link": "../07-key-technologies/README.md"})
 
 phases = [
     {"name": "Requirements & scope", "start": 0, "end": 5, "items": ["Pick the 3 core features; explicitly defer the rest", "Non-functional: pick 2–4 that matter and justify (availability vs consistency per feature, latency target, read:write)", "Name the hard part out loud"]},
@@ -143,7 +167,7 @@ body.alert{animation:fl .6s 3}@keyframes fl{50%{background:#2a2410}}
       <h2>Mock interview</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select id="probSel" style="flex:1;min-width:220px"></select>
-        <button class="b" id="randBtn">🎲 Random</button>
+        <button class="b" id="randBtn">🎲 Random case study</button><button class="b" id="randSketch">✎ Random sketch</button>
       </div>
       <div class="prob" id="probName">—</div>
       <div class="small" id="probMeta"></div>
@@ -181,6 +205,8 @@ body.alert{animation:fl .6s 3}@keyframes fl{50%{background:#2a2410}}
       <span class="pill" data-deck="concept">One-line definitions</span>
       <span class="pill" data-deck="tradeoff">Tradeoffs</span>
       <span class="pill" data-deck="numbers">Numbers</span>
+      <span class="pill" data-deck="pattern">Patterns</span>
+      <span class="pill" data-deck="tech">Key technologies</span>
       <span class="pill" data-deck="due">⏰ Due for review</span>
     </div>
     <div class="flash" id="flash"><div class="t">front</div><div id="flashText">Pick a deck</div></div>
@@ -230,10 +256,11 @@ document.querySelectorAll('header nav button').forEach(b=>b.onclick=()=>{documen
 // ---- problems & timer
 const TOTAL=45*60; let remaining=TOTAL, running=false, tick=null, phaseIdx=0, manualPhase=false, cur=null;
 const sel=$('#probSel');
-D.problems.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=(p.stars?'★'.repeat(p.stars)+' ':'')+p.name+(p.stars?'':' (no worked answer)');sel.appendChild(o);});
+D.problems.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=(p.id[0]==='s'?'✎ ':p.id[0]==='x'?'? ':'★'.repeat(p.stars)+' ')+p.name+(p.id[0]==='x'?' (no worked answer)':'');sel.appendChild(o);});
 function pick(id){cur=D.problems.find(p=>p.id===id)||D.problems[0];sel.value=cur.id;$('#probName').textContent=cur.name;$('#probMeta').innerHTML=(cur.stars?'<span class="stars">'+'★'.repeat(cur.stars)+'</span> · ':'')+cur.tests+(cur.dive?' · <b>Deep dive:</b> '+cur.dive:'');$('#answerLink').href=cur.link;$('#notes').value=store.get('notes:'+cur.id,'');store.set('lastProb',cur.id);}
 sel.onchange=()=>pick(sel.value);
-$('#randBtn').onclick=()=>{const w=D.problems.filter(p=>p.stars);pick(w[Math.floor(Math.random()*w.length)].id);};
+$('#randBtn').onclick=()=>{const w=D.problems.filter(p=>p.id[0]!=='x'&&p.id[0]!=='s');pick(w[Math.floor(Math.random()*w.length)].id);};
+$('#randSketch').onclick=()=>{const w=D.problems.filter(p=>p.id[0]==='s');pick(w[Math.floor(Math.random()*w.length)].id);};
 $('#notes').oninput=()=>cur&&store.set('notes:'+cur.id,$('#notes').value);
 pick(store.get('lastProb',D.problems[0].id));
 
@@ -274,7 +301,7 @@ $('#exportLog').onclick=()=>{const log=store.get('log',[]);const md='# My mistak
 $('#clearLog').onclick=()=>{if(confirm('Delete all mistakes?')){store.set('log',[]);renderLog();}};
 
 // ---- progress
-function renderProgress(){const runs=store.get('runs',[]);const tb=$('#progTable tbody');tb.innerHTML='';const written=D.problems.filter(p=>p.stars);let done=0;written.forEach(p=>{const r=runs.filter(x=>x.id===p.id);if(r.length)done++;const tr=document.createElement('tr');tr.innerHTML='<td>'+p.id+'</td><td>'+(r.length?'<span class="done">✓</span> ':'')+esc(p.name)+'</td><td class="stars">'+'★'.repeat(p.stars)+'</td><td>'+r.length+'</td><td class="small">'+(r.length?r[r.length-1].date:'—')+'</td><td><a class="small" href="'+p.link+'" target="_blank">answer</a></td>';tb.appendChild(tr);});$('#progSummary').textContent=done+' of '+written.length+' problems practiced · '+runs.length+' total runs · '+store.get('log',[]).length+' mistakes logged · '+Object.keys(boxes()).length+' flashcards seen';$('#progBar').style.width=(100*done/written.length)+'%';}
+function renderProgress(){const runs=store.get('runs',[]);const tb=$('#progTable tbody');tb.innerHTML='';const written=D.problems.filter(p=>/^\d/.test(p.id));let done=0;written.forEach(p=>{const r=runs.filter(x=>x.id===p.id);if(r.length)done++;const tr=document.createElement('tr');tr.innerHTML='<td>'+p.id+'</td><td>'+(r.length?'<span class="done">✓</span> ':'')+esc(p.name)+'</td><td class="stars">'+'★'.repeat(p.stars)+'</td><td>'+r.length+'</td><td class="small">'+(r.length?r[r.length-1].date:'—')+'</td><td><a class="small" href="'+p.link+'" target="_blank">answer</a></td>';tb.appendChild(tr);});$('#progSummary').textContent=done+' of '+written.length+' problems practiced · '+runs.length+' total runs · '+store.get('log',[]).length+' mistakes logged · '+Object.keys(boxes()).length+' flashcards seen';$('#progBar').style.width=(100*done/written.length)+'%';}
 $('#resetAll').onclick=()=>{if(confirm('Reset runs, mistakes, flashcard progress and notes?')){Object.keys(localStorage).filter(k=>k.startsWith('sdp:')).forEach(k=>localStorage.removeItem(k));location.reload();}};
 </script>
 </body>
@@ -283,5 +310,4 @@ $('#resetAll').onclick=()=>{if(confirm('Reset runs, mistakes, flashcard progress
 OUT.parent.mkdir(exist_ok=True)
 OUT.write_text(HTML.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")), encoding="utf-8")
 print(f"wrote {OUT}: {len(problems)} problems, {len(cards)} cards "
-      f"(say={sum(c['deck']=='say' for c in cards)}, concept={sum(c['deck']=='concept' for c in cards)}, "
-      f"tradeoff={sum(c['deck']=='tradeoff' for c in cards)}, numbers={sum(c['deck']=='numbers' for c in cards)})")
+      "(" + ", ".join(f"{d}={sum(c['deck']==d for c in cards)}" for d in ["say","concept","tradeoff","numbers","pattern","tech"]) + ")")

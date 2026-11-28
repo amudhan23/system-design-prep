@@ -4,6 +4,8 @@
 
 **Difficulty:** ★☆☆ · **Typical level:** L4–L5 · **Time:** 35–45 min
 
+**Patterns:** [scaling reads](../06-patterns/04-scaling-reads.md)
+
 ---
 
 ## 1. Requirements (3 min)
@@ -110,9 +112,33 @@ flowchart LR
 - Monitor: redirect p99, cache hit rate, 404 rate (scanning), DB replication lag, Kafka lag.
 - Abuse: rate-limit creation per API key/IP; scan URLs against a malware list (async; flag and disable).
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Key generation**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | MD5 the URL, take 7 chars | collisions need a DB check + retry; predictable; no custom aliases without special-casing |
+| 🟨 Good | Random base62 + unique index, retry on conflict | unguessable, simple, correct; retry probability negligible at 6B/3.5T |
+| 🟩 Great | Pre-generated key service handing out batches + unique index as the safety net | zero hot-path collision checks, survives KGS outage via fallback to random; discusses enumeration defense and rate limits |
+
+**Redirect latency & availability**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Every redirect hits Postgres | 12k QPS on an indexed PK is survivable but fragile; one DB outage = every link on the internet dead |
+| 🟨 Good | Redis cache-aside, TTL, multi-AZ API + replicas | > 90% hit rate on a long-tail skewed workload; DB failure tolerated by replicas |
+| 🟩 Great | + negative caching / Bloom filter for scans, regional caches, 301 vs 302 decided by analytics needs, click events async | handles bots, cross-region latency, and keeps analytics off the hot path |
+
 ## Common follow-ups
 
 - *Why not a 301?* → analytics + mutability; 302 costs more traffic.
 - *How do you prevent enumeration?* → random codes + rate limiting + no sequential IDs.
 - *Same long URL twice?* → either dedupe (unique index on long_url, return existing) or not (per-user links with separate analytics). Ask the interviewer.
 - *What if two servers pick the same random code?* → unique index; the loser retries. Probability at 6B used / 3.5T space ≈ 0.2% per attempt.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Working create/redirect, base62, one DB, maybe a cache | Numbers that justify 'small system'; key-generation tradeoffs with a decision; 301/302 reasoning; cache + negative cache; analytics via events; abuse controls | Discusses KGS failure modes, enumeration/abuse economics, multi-region write routing, cost of analytics retention, and what they'd *not* build |

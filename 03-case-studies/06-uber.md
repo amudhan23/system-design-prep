@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★★ · **Level:** L5 · **Time:** 45 min
 
+**Patterns:** [proximity](../06-patterns/08-proximity.md) · [contention](../06-patterns/03-contention.md) · [real-time updates](../06-patterns/01-realtime-updates.md)
+
 ---
 
 ## 1. Requirements
@@ -100,9 +102,33 @@ A separate routing service (road graph, contraction hierarchies / precomputed, t
 - Partition by city/region end-to-end (data locality, blast radius).
 - Surge pricing: per-cell supply/demand ratio computed from the same geo index every minute.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Driver location index**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Write every update to Postgres with lat/lng columns | 250k writes/s and bounding-box queries kill it |
+| 🟨 Good | Redis GEO keyed by city/cell; neighbors on query; history async to Kafka | sub-ms queries, write rate spread across shards, nothing durable needed for current location |
+| 🟩 Great | + freshness filtering, hot-city cell splitting, ETA-based ranking via routing service for top-K only, region-scoped everything | accurate matching with bounded cost and blast radius |
+
+**Matching correctness**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Matching service picks a driver and sets fields in two separate writes | two riders can get the same driver |
+| 🟨 Good | Conditional update on driver status + ride row in one transaction (or a short Redis lease confirmed in DB) | exactly one assignment regardless of how many matchers race |
+| 🟩 Great | + offer/timeout loop, batch assignment per region every few seconds (bipartite matching), fallback to straight-line when routing is down | optimal and resilient |
+
 ## Common follow-ups
 
 - *Yelp / static points?* Read-heavy → geohash column + index in Postgres (or quadtree in memory), cached per cell, replicated; see [geo fundamentals](../01-fundamentals/13-geospatial-indexing.md).
 - *Why Redis GEO instead of a DB?* Write rate (250k/s) and sub-ms queries; durability isn't needed for current location.
 - *Driver and rider in different cells at the boundary?* Query neighbors; cells are only an index, matching uses real ETA.
 - *How does Uber do it?* H3 hex cells; a Ringpop/gossip-sharded in-memory service per city; batch matching.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Geo index + matching + ride DB; WebSocket for tracking | Cell-sharded Redis GEO with numbers; conditional assignment; offer/timeout; live tracking fan-out; routing service separation | Batch matching optimization, H3/S2 choice reasoning, surge from the same index, city-partitioned deployment, Uber's actual stack (Ringpop, H3) as references |

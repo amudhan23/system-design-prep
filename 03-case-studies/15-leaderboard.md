@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★☆ · **Level:** L4–L5 · **Time:** 30–40 min
 
+**Patterns:** [scaling reads](../06-patterns/04-scaling-reads.md) · [scaling writes](../06-patterns/05-scaling-writes.md)
+
 ---
 
 ## 1. Requirements
@@ -77,9 +79,25 @@ When the set no longer fits one node (500M players) or update QPS exceeds one no
 - Failure: Redis primary dies → replica promoted (AOF + replication; a few seconds of updates may be lost → re-apply from the DB since last checkpoint); DB down → updates buffer in a queue, leaderboard keeps serving reads.
 - SPOF avoided via Redis Sentinel/Cluster; the DB is the recovery path.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Rank queries**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | SQL `COUNT(*) WHERE score > x` | O(N) per query |
+| 🟨 Good | Redis sorted set: `ZREVRANK`/`ZREVRANGE` | O(log N) everything; fits millions |
+| 🟩 Great | + sharding (hash with scatter-gather or score ranges), exact top-K + approximate tail ranks, DB as truth with idempotent updates, cached top-10 at the edge | scales past one node without lying about accuracy where it matters |
+
 ## Common follow-ups
 
 - *Tie-breaking?* Score is a float: `score + (1 - ts/1e13)` so earlier achievers rank higher at equal points; or composite in the DB with ZSET on an encoded value.
 - *Billions of players?* Hash-shard + approximate rank + exact top-K; rank for the tail via buckets.
 - *Why not a stream job (Flink) + OLAP?* Fine for dashboards; interactive "my rank" needs the O(log N) structure.
 - *Top-K with heavy hitters over a stream (trending)?* Count-min sketch + min-heap of size K per window; merge windows; see [ad click aggregator](13-ad-click-aggregator.md).
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Redis ZSET; top-10 and my-rank | Durability via DB + rebuild, idempotent updates by match_id, sharding choice with tradeoffs, approximate rank for the tail, monthly keys | Tie-break encoding, anti-cheat, multi-board consistency, stream-based alternatives and when they win |

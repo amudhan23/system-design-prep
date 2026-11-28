@@ -4,6 +4,8 @@
 
 **Difficulty:** ★★☆ · **Level:** L4–L5 · **Time:** 35–45 min
 
+**Patterns:** [long-running tasks](../06-patterns/02-long-running-tasks.md) · [multi-step](../06-patterns/07-multi-step-processes.md)
+
 ---
 
 ## 1. Requirements
@@ -96,8 +98,24 @@ Status transitions (queued → sent → delivered → opened) are events → Kaf
 - Degradation: provider down → failover provider or hold in queue (push) / retry later; preferences DB down → use cache; if cache cold, p0 still sends, marketing pauses (fail safe).
 - Security: templates escape params; never log OTP bodies; tokens encrypted at rest.
 
+## Deep-dive ladders (Bad → Good → Great)
+
+**Reliability without spam**
+
+| | Approach | Why it's at this rung |
+|---|---|---|
+| 🟥 Bad | Services call APNs/Twilio directly | duplicates on retry; no preferences; provider outage = feature outage |
+| 🟨 Good | Central API → Kafka → workers → per-channel queues → providers; retries + DLQ | decoupled, durable, retryable |
+| 🟩 Great | + idempotency key + dedup key + conditional SENDING claim, priority topics with isolated pools, per-user rate limits/quiet hours, provider failover, collapse/batching | effectively-once, fair, and resilient |
+
 ## Common follow-ups
 
 - *Marketing blast to 50M users?* Segment service resolves user IDs in batches (paged) → producer writes 50M messages to the batch topic over minutes; workers throttle by provider; never a single giant request.
 - *In-app notifications?* Store in a per-user inbox table/cache (like a feed) + WebSocket/SSE push of "new badge"; read on open.
 - *Exactly once?* Not possible across a third party; at-least-once + dedup + collapse is the honest answer.
+
+## Level expectations
+
+| Mid-level (L4) | Senior (L5) | Staff (L6) |
+|---|---|---|
+| Queue + workers + provider SDKs | Priority isolation, dedup at three levels, preference/rate enforcement in workers, status tracking via webhooks, scheduled sends | Provider cost routing, deliverability (IP warming, suppression), marketing blast pipeline, compliance, observability of end-to-end latency per priority |
